@@ -11,3 +11,40 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+model User {
+  id            Int       @id @default(autoincrement())
+  minecraftUuid String    @unique
+  minecraftName String   
+  discordId     String?   @unique
+  credits       BigInt    @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  transactions CreditTransaction[]
+  dailyXp DailyGuildXp[]
+}
+
+model CreditTransaction {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  amount    BigInt
+  reason    String
+  adminId   String?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model DailyGuildXp {
+  id       Int      @id @default(autoincrement())
+  userId   Int
+  date     DateTime @db.Date
+  xp       BigInt
+  position Int
+
+  user     User     @relation(fields: [userId], references: [id])
+
+  @@unique([userId, date])
+  @@index([date, position])
+}
