@@ -1,7 +1,7 @@
 import { Client, Events, GatewayIntentBits } from "discord.js";
 import cron from "node-cron";
 import { doubleCreditCommand } from "./commands/doubleCredit.js";
-import { leaderboardTestCommand } from "./commands/leaderboardTest.js";
+// import { leaderboardTestCommand } from "./commands/leaderboardTest.js";
 import { env } from "./config/env.js";
 import {
   HypixelGuildProvider,
@@ -29,11 +29,7 @@ const hypixel = new HypixelAPI(env.hypixelApiKey);
 const prisma = createPrismaClient(env.databaseUrl);
 const repository = new PrismaDailyLeaderboardRepository(prisma);
 const guildService = new GuildService(
-  new HypixelGuildProvider(
-    hypixel,
-    env.hypixelGuildName,
-    repository,
-  ),
+  new HypixelGuildProvider(hypixel, env.hypixelGuildName, repository),
 );
 const rewardService = new RewardService();
 
@@ -57,7 +53,7 @@ client.once(Events.ClientReady, (readyClient) => {
     await readyClient.application.commands.set([]);
     await guild.commands.set([
       doubleCreditCommand.data.toJSON(),
-      leaderboardTestCommand.data.toJSON(),
+      // leaderboardTestCommand.data.toJSON(),
     ]);
   })().catch((error: unknown) => {
     console.error("Failed to register slash commands:", error);
@@ -89,21 +85,22 @@ client.on(Events.InteractionCreate, (interaction) => {
   }
 
   if (interaction.commandName === doubleCreditCommand.data.name) {
-    void doubleCreditCommand.execute(interaction, repository).catch(
-      (error: unknown) => {
+    void doubleCreditCommand
+      .execute(interaction, repository)
+      .catch((error: unknown) => {
         console.error("Double-credit command failed:", error);
-      },
-    );
+      });
     return;
   }
 
-  if (interaction.commandName === leaderboardTestCommand.data.name) {
-    void leaderboardTestCommand
-      .execute(interaction, dailyLeaderboardDependencies)
-      .catch((error: unknown) => {
-        console.error("Leaderboard test command failed:", error);
-      });
-  }
+  // Commented out as it's a test command, doesn't need to be used in deployment
+  // if (interaction.commandName === leaderboardTestCommand.data.name) {
+  //   void leaderboardTestCommand
+  //     .execute(interaction, dailyLeaderboardDependencies)
+  //     .catch((error: unknown) => {
+  //       console.error("Leaderboard test command failed:", error);
+  //     });
+  // }
 });
 
 client.login(env.discordToken);
