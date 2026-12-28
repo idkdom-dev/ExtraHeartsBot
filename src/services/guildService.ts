@@ -13,22 +13,25 @@ export interface GuildMember {
  * small fake provider and don't depend on the SDK's response types.
  */
 export interface GuildProvider {
-  getMembers(): Promise<GuildMember[]>;
+  getMembers(date: Date): Promise<GuildMember[]>;
 }
 
 export class GuildService {
   constructor(private readonly guildProvider: GuildProvider) {}
 
-  getMembers(): Promise<GuildMember[]> {
-    return this.guildProvider.getMembers();
+  getMembers(date: Date): Promise<GuildMember[]> {
+    return this.guildProvider.getMembers(date);
   }
 
-  async getLeaderboard(limit = 10): Promise<GuildMember[]> {
+  async getLeaderboard(
+    limit = 10,
+    date = new Date(),
+  ): Promise<GuildMember[]> {
     if (!Number.isInteger(limit) || limit < 1) {
       throw new RangeError("Leaderboard limit must be a positive integer.");
     }
 
-    const members = await this.getMembers();
+    const members = await this.getMembers(date);
     return [...members]
       .sort((a, b) => b.dailyGexp - a.dailyGexp)
       .slice(0, limit);

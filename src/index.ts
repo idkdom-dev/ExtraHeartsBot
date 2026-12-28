@@ -1,15 +1,103 @@
 import { Client, Events, GatewayIntentBits } from "discord.js";
+import cron from "node-cron";
+import { doubleCreditCommand } from "./commands/doubleCredit.js";
+import { leaderboardTestCommand } from "./commands/leaderboardTest.js";
 import { env } from "./config/env.js";
-const HypixelAPI = require("hypixel-api-reborn");
+import {
+  HypixelGuildProvider,
+  type HypixelClient,
+} from "./integrations/hypixelGuildProvider.js";
+import { runDailyLeaderboard } from "./jobs/dailyLeaderboard.js";
+import {
+  createPrismaClient,
+  PrismaDailyLeaderboardRepository,
+} from "./repositories/dailyLeaderboardRepository.js";
+import { GuildService } from "./services/guildService.js";
+import { RewardService } from "./services/rewardService.js";
+
+interface HypixelApiConstructor {
+  new (apiKey: string): HypixelClient;
+}
+
+const HypixelAPI = (
+  require("hypixel-api-reborn") as {
+    Client: HypixelApiConstructor;
+  }
+).Client;
 const hypixel = new HypixelAPI(env.hypixelApiKey);
-module.exports = { hypixel };
+const prisma = createPrismaClient(env.databaseUrl);
+const repository = new PrismaDailyLeaderboardRepository(prisma);
+const guildService = new GuildService(
+  new HypixelGuildProvider(
+    hypixel,
+    env.hypixelGuildName,
+    repository,
+  ),
+);
+const rewardService = new RewardService();
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds],
 });
 
+const dailyLeaderboardDependencies = {
+  client,
+  channelId: env.discordLeaderboardChannelId,
+  guildService,
+  rewardService,
+  repository,
+};
+
 client.once(Events.ClientReady, (readyClient) => {
   console.log(`Logged in as ${readyClient.user.tag}`);
+
+  void (async () => {
+    const guild = await readyClient.guilds.fetch(env.discordGuildId);
+    await readyClient.application.commands.set([]);
+    await guild.commands.set([
+      doubleCreditCommand.data.toJSON(),
+      leaderboardTestCommand.data.toJSON(),
+    ]);
+  })().catch((error: unknown) => {
+    console.error("Failed to register slash commands:", error);
+  });
+
+  cron.schedule(
+    env.dailyLeaderboardCron,
+    () => {
+      void runDailyLeaderboard({
+        ...dailyLeaderboardDependencies,
+      }).catch((error: unknown) => {
+        console.error("Daily leaderboard failed:", error);
+      });
+    },
+    {
+      timezone: "UTC",
+    },
+  );
+});
+
+client.on(Events.InteractionCreate, (interaction) => {
+  if (!interaction.isChatInputCommand()) {
+    return;
+  }
+
+  if (interaction.commandName === doubleCreditCommand.data.name) {
+    void doubleCreditCommand.execute(interaction, repository).catch(
+      (error: unknown) => {
+        console.error("Double-credit command failed:", error);
+      },
+    );
+    return;
+  }
+
+  if (interaction.commandName === leaderboardTestCommand.data.name) {
+    void leaderboardTestCommand
+      .execute(interaction, dailyLeaderboardDependencies)
+      .catch((error: unknown) => {
+        console.error("Leaderboard test command failed:", error);
+      });
+  }
 });
 
 client.login(env.discordToken);

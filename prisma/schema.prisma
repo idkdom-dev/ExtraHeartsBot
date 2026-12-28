@@ -16,7 +16,7 @@ model User {
   id            Int       @id @default(autoincrement())
   minecraftUuid String    @unique
   minecraftName String   
-  discordId     String?   @unique
+  guildRank     String    @default("Rookie")
   credits       BigInt    @default(0)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -37,14 +37,22 @@ model CreditTransaction {
 }
 
 model DailyGuildXp {
-  id       Int      @id @default(autoincrement())
-  userId   Int
-  date     DateTime @db.Date
-  xp       BigInt
-  position Int
+  id             Int       @id @default(autoincrement())
+  userId         Int
+  date           DateTime  @db.Date
+  xp             BigInt
+  position       Int
+  creditsAwarded BigInt    @default(0)
+  rewardedAt     DateTime?
 
-  user     User     @relation(fields: [userId], references: [id])
+  user           User      @relation(fields: [userId], references: [id])
 
   @@unique([userId, date])
   @@index([date, position])
+}
+
+model DoubleCreditDay {
+  date      DateTime @id @db.Date
+  createdBy String
+  createdAt DateTime @default(now())
 }
