@@ -7,10 +7,17 @@ export interface CreditsRepository {
     operation: CreditOperation,
     amount: number,
     adminId: string,
-  ): Promise<number>;
+  ): Promise<CreditChangeResult>;
+  getCreditsByMinecraftName(username: string): Promise<number>;
 }
 
 export type CreditOperation = "add" | "subtract" | "set";
+export type CreditAction = CreditOperation | "get";
+
+export interface CreditChangeResult {
+  previousBalance: number;
+  finalBalance: number;
+}
 
 export class EconomyService {
   constructor(private readonly creditsRepository: CreditsRepository) {}
@@ -39,7 +46,7 @@ export class EconomyService {
     operation: CreditOperation,
     amount: number,
     adminId: string,
-  ): Promise<number> {
+  ): Promise<CreditChangeResult> {
     if (!username.trim()) {
       throw new Error("Minecraft username is required.");
     }
@@ -63,6 +70,14 @@ export class EconomyService {
       amount,
       adminId,
     );
+  }
+
+  getCredits(username: string): Promise<number> {
+    if (!username.trim()) {
+      throw new Error("Minecraft username is required.");
+    }
+
+    return this.creditsRepository.getCreditsByMinecraftName(username);
   }
 
   private validateUuid(playerUuid: string): void {

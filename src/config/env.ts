@@ -18,6 +18,7 @@ export const env = {
   databaseUrl: required("DATABASE_URL"),
   discordToken: required("BOT_TOKEN"),
   discordLeaderboardChannelId: required("DISCORD_LEADERBOARD_CHANNEL_ID"),
+  discordClientId: required("DISCORD_CLIENT_ID"),
   discordGuildId: required("DISCORD_GUILD_ID"),
   discordAdminId: optional("DISCORD_ADMIN_ID"),
   hypixelApiKey: required("HYPIXEL_API_KEY"),

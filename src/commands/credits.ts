@@ -3,19 +3,30 @@ import {
   SlashCommandBuilder,
   type AutocompleteInteraction,
   type ChatInputCommandInteraction,
-  type SlashCommandSubcommandBuilder,
 } from "discord.js";
 import { canUseAdminCommand } from "./adminAccess.js";
 import type {
+  CreditAction,
   CreditOperation,
   EconomyService,
 } from "../services/economyService.js";
 
-function addCreditsOptions(
-  subcommand: SlashCommandSubcommandBuilder,
-  minimum: number,
-): SlashCommandSubcommandBuilder {
-  return subcommand
+export const creditsCommand = {
+  data: new SlashCommandBuilder()
+    .setName("credits")
+    .setDescription("Manage a user's guild credits.")
+    .addStringOption((option) =>
+      option
+        .setName("action")
+        .setDescription("Choose a credit action.")
+        .setRequired(true)
+        .addChoices(
+          { name: "add", value: "add" },
+          { name: "set", value: "set" },
+          { name: "subtract", value: "subtract" },
+          { name: "get", value: "get" },
+        ),
+    )
     .addStringOption((option) =>
       option
         .setName("username")
@@ -27,39 +38,8 @@ function addCreditsOptions(
       option
         .setName("amount")
         .setDescription("Credit amount.")
-        .setRequired(true)
-        .setMinValue(minimum)
+        .setMinValue(0)
         .setMaxValue(Number.MAX_SAFE_INTEGER),
-    );
-}
-
-export const creditsCommand = {
-  data: new SlashCommandBuilder()
-    .setName("credits")
-    .setDescription("Add, subtract, or set a user's guild credits.")
-    .addSubcommand((subcommand) =>
-      addCreditsOptions(
-        subcommand
-          .setName("add")
-          .setDescription("Add guild credits to a user."),
-        1,
-      ),
-    )
-    .addSubcommand((subcommand) =>
-      addCreditsOptions(
-        subcommand
-          .setName("subtract")
-          .setDescription("Subtract guild credits from a user."),
-        1,
-      ),
-    )
-    .addSubcommand((subcommand) =>
-      addCreditsOptions(
-        subcommand
-          .setName("set")
-          .setDescription("Set a user's guild credits."),
-        0,
-      ),
     ),
 
   async execute(
@@ -75,19 +55,45 @@ export const creditsCommand = {
     }
 
     try {
-      const operation = interaction.options.getSubcommand() as CreditOperation;
+      const action = interaction.options.getString(
+        "action",
+        true,
+      ) as CreditAction;
       const username = interaction.options.getString("username", true);
-      const amount = interaction.options.getInteger("amount", true);
+      const amount = interaction.options.getInteger("amount");
 
-      const balance = await economyService.changeCredits(
-        username,
-        operation,
-        amount,
-        interaction.user.id,
-      );
+      let response: string;
+
+      if (action === "get") {
+        if (amount !== null) {
+          throw new Error("The get action does not require an amount.");
+        }
+
+        const balance = await economyService.getCredits(username);
+        response = `${username} has ${balance} guild credits.`;
+      } else {
+        if (amount === null) {
+          throw new Error("The amount is required for this action.");
+        }
+
+        const result = await economyService.changeCredits(
+          username,
+          action as CreditOperation,
+          amount,
+          interaction.user.id,
+        );
+
+        if (action === "add") {
+          response = `${username}'s ${result.previousBalance} guild credits have been increased by ${amount}, and they now have ${result.finalBalance}.`;
+        } else if (action === "subtract") {
+          response = `${username}'s ${result.previousBalance} guild credits have been decreased by ${amount}, and they now have ${result.finalBalance}.`;
+        } else {
+          response = `${username}'s ${result.previousBalance} guild credits have been set to ${amount}, and they now have ${result.finalBalance}.`;
+        }
+      }
 
       await interaction.reply({
-        content: `${username}'s guild credits are now ${balance}.`,
+        content: response,
         flags: MessageFlags.Ephemeral,
       });
     } catch (error: unknown) {
@@ -110,9 +116,7 @@ export const creditsCommand = {
     }
 
     const query = interaction.options.getFocused(true).value;
-    const usernames = await economyService.searchMinecraftNames(
-      String(query),
-    );
+    const usernames = await economyService.searchMinecraftNames(String(query));
     await interaction.respond(
       usernames.map((username) => ({
         name: username,

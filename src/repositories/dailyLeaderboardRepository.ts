@@ -1,6 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client.js";
 import type {
+  CreditChangeResult,
   CreditsRepository,
   CreditOperation,
 } from "../services/economyService.js";
@@ -242,7 +243,7 @@ export class PrismaDailyLeaderboardRepository
     operation: CreditOperation,
     amount: number,
     adminId: string,
-  ): Promise<number> {
+  ): Promise<CreditChangeResult> {
     return this.prisma.$transaction(async (transaction) => {
       const user = await transaction.user.findFirst({
         where: {
@@ -294,8 +295,29 @@ export class PrismaDailyLeaderboardRepository
         },
       });
 
-      return Number(updatedUser.credits);
+      return {
+        previousBalance: Number(user.credits),
+        finalBalance: Number(updatedUser.credits),
+      };
     });
+  }
+
+  async getCreditsByMinecraftName(username: string): Promise<number> {
+    const user = await this.prisma.user.findFirst({
+      where: {
+        minecraftName: {
+          equals: username,
+          mode: "insensitive",
+        },
+      },
+      select: { credits: true },
+    });
+
+    if (!user) {
+      throw new Error(`No user found with Minecraft username "${username}".`);
+    }
+
+    return Number(user.credits);
   }
 }
 
