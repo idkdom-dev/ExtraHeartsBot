@@ -1,10 +1,16 @@
-/**
- * Persistence contract for credits. To be implemented with Prisma once model is defined
- */
 export interface CreditsRepository {
   getBalance(playerUuid: string): Promise<number>;
   addCredits(playerUuid: string, amount: number): Promise<number>;
+  searchMinecraftNames(query: string): Promise<string[]>;
+  changeCreditsByMinecraftName(
+    username: string,
+    operation: CreditOperation,
+    amount: number,
+    adminId: string,
+  ): Promise<number>;
 }
+
+export type CreditOperation = "add" | "subtract" | "set";
 
 export class EconomyService {
   constructor(private readonly creditsRepository: CreditsRepository) {}
@@ -14,9 +20,6 @@ export class EconomyService {
     return this.creditsRepository.getBalance(playerUuid);
   }
 
-  /**
-   * Adds credits and returns the resulting balance.
-   */
   addCredits(playerUuid: string, amount: number): Promise<number> {
     this.validateUuid(playerUuid);
 
@@ -25,6 +28,41 @@ export class EconomyService {
     }
 
     return this.creditsRepository.addCredits(playerUuid, amount);
+  }
+
+  searchMinecraftNames(query: string): Promise<string[]> {
+    return this.creditsRepository.searchMinecraftNames(query);
+  }
+
+  changeCredits(
+    username: string,
+    operation: CreditOperation,
+    amount: number,
+    adminId: string,
+  ): Promise<number> {
+    if (!username.trim()) {
+      throw new Error("Minecraft username is required.");
+    }
+
+    if (!Number.isSafeInteger(amount)) {
+      throw new RangeError("Credit amount must be a safe integer.");
+    }
+
+    const minimum = operation === "set" ? 0 : 1;
+    if (amount < minimum) {
+      throw new RangeError(
+        operation === "set"
+          ? "Credit amount cannot be negative."
+          : "Credit amount must be a positive safe integer.",
+      );
+    }
+
+    return this.creditsRepository.changeCreditsByMinecraftName(
+      username,
+      operation,
+      amount,
+      adminId,
+    );
   }
 
   private validateUuid(playerUuid: string): void {

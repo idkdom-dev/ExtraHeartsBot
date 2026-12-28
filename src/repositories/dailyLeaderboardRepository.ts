@@ -1,5 +1,9 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client.js";
+import type {
+  CreditsRepository,
+  CreditOperation,
+} from "../services/economyService.js";
 
 export interface DailyLeaderboardEntry {
   uuid: string;
@@ -27,7 +31,9 @@ export interface DailyLeaderboardRepository {
   deleteInactiveUsers(): Promise<number>;
 }
 
-export class PrismaDailyLeaderboardRepository implements DailyLeaderboardRepository {
+export class PrismaDailyLeaderboardRepository
+  implements DailyLeaderboardRepository, CreditsRepository
+{
   constructor(private readonly prisma: PrismaClient) {}
 
   async recordDailyLeaderboard(
@@ -183,6 +189,113 @@ export class PrismaDailyLeaderboardRepository implements DailyLeaderboardReposit
     });
 
     return result.count;
+  }
+
+  async getBalance(playerUuid: string): Promise<number> {
+    const user = await this.prisma.user.findUnique({
+      where: { minecraftUuid: playerUuid },
+      select: { credits: true },
+    });
+
+    if (!user) {
+      throw new Error(`No user found for UUID ${playerUuid}.`);
+    }
+
+    return Number(user.credits);
+  }
+
+  async addCredits(playerUuid: string, amount: number): Promise<number> {
+    const user = await this.prisma.user.update({
+      where: { minecraftUuid: playerUuid },
+      data: {
+        credits: {
+          increment: BigInt(amount),
+        },
+      },
+      select: { credits: true },
+    });
+
+    return Number(user.credits);
+  }
+
+  async searchMinecraftNames(query: string): Promise<string[]> {
+    const users = await this.prisma.user.findMany({
+      where: query
+        ? {
+            minecraftName: {
+              contains: query,
+              mode: "insensitive",
+            },
+          }
+        : undefined,
+      distinct: ["minecraftName"],
+      orderBy: { minecraftName: "asc" },
+      take: 25,
+      select: { minecraftName: true },
+    });
+
+    return users.map((user) => user.minecraftName);
+  }
+
+  async changeCreditsByMinecraftName(
+    username: string,
+    operation: CreditOperation,
+    amount: number,
+    adminId: string,
+  ): Promise<number> {
+    return this.prisma.$transaction(async (transaction) => {
+      const user = await transaction.user.findFirst({
+        where: {
+          minecraftName: {
+            equals: username,
+            mode: "insensitive",
+          },
+        },
+        select: {
+          id: true,
+          credits: true,
+        },
+      });
+
+      if (!user) {
+        throw new Error(`No user found with Minecraft username "${username}".`);
+      }
+
+      let credits = user.credits;
+      let transactionAmount = BigInt(amount);
+
+      if (operation === "add") {
+        credits += transactionAmount;
+      } else if (operation === "subtract") {
+        if (user.credits < transactionAmount) {
+          throw new Error(
+            `Cannot subtract ${amount} credits from ${username}; their balance is ${user.credits}.`,
+          );
+        }
+        credits -= transactionAmount;
+        transactionAmount = -transactionAmount;
+      } else {
+        transactionAmount = BigInt(amount) - user.credits;
+        credits = BigInt(amount);
+      }
+
+      const updatedUser = await transaction.user.update({
+        where: { id: user.id },
+        data: { credits },
+        select: { credits: true },
+      });
+
+      await transaction.creditTransaction.create({
+        data: {
+          userId: user.id,
+          amount: transactionAmount,
+          reason: `Admin credit ${operation} by ${adminId}`,
+          adminId,
+        },
+      });
+
+      return Number(updatedUser.credits);
+    });
   }
 }
 

@@ -1,5 +1,6 @@
 import { Client, Events, GatewayIntentBits } from "discord.js";
 import cron from "node-cron";
+import { creditsCommand } from "./commands/credits.js";
 import { doubleCreditCommand } from "./commands/doubleCredit.js";
 // import { leaderboardTestCommand } from "./commands/leaderboardTest.js";
 import { env } from "./config/env.js";
@@ -14,6 +15,7 @@ import {
   PrismaDailyLeaderboardRepository,
 } from "./repositories/dailyLeaderboardRepository.js";
 import { GuildService } from "./services/guildService.js";
+import { EconomyService } from "./services/economyService.js";
 import { RewardService } from "./services/rewardService.js";
 
 interface HypixelApiConstructor {
@@ -28,6 +30,7 @@ const HypixelAPI = (
 const hypixel = new HypixelAPI(env.hypixelApiKey);
 const prisma = createPrismaClient(env.databaseUrl);
 const repository = new PrismaDailyLeaderboardRepository(prisma);
+const economyService = new EconomyService(repository);
 const guildService = new GuildService(
   new HypixelGuildProvider(hypixel, env.hypixelGuildName, repository),
 );
@@ -53,6 +56,7 @@ client.once(Events.ClientReady, (readyClient) => {
     await readyClient.application.commands.set([]);
     await guild.commands.set([
       doubleCreditCommand.data.toJSON(),
+      creditsCommand.data.toJSON(),
       // leaderboardTestCommand.data.toJSON(),
     ]);
   })().catch((error: unknown) => {
@@ -93,6 +97,14 @@ client.on(Events.InteractionCreate, (interaction) => {
     return;
   }
 
+  if (interaction.commandName === creditsCommand.data.name) {
+    void creditsCommand.execute(interaction, economyService).catch(
+      (error: unknown) => {
+        console.error("Credits command failed:", error);
+      },
+    );
+  }
+
   // Commented out as it's a test command, doesn't need to be used in deployment
   // if (interaction.commandName === leaderboardTestCommand.data.name) {
   //   void leaderboardTestCommand
@@ -101,6 +113,20 @@ client.on(Events.InteractionCreate, (interaction) => {
   //       console.error("Leaderboard test command failed:", error);
   //     });
   // }
+});
+
+client.on(Events.InteractionCreate, (interaction) => {
+  if (!interaction.isAutocomplete()) {
+    return;
+  }
+
+  if (interaction.commandName === creditsCommand.data.name) {
+    void creditsCommand.autocomplete(interaction, economyService).catch(
+      (error: unknown) => {
+        console.error("Credits autocomplete failed:", error);
+      },
+    );
+  }
 });
 
 client.login(env.discordToken);
