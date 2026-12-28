@@ -8,6 +8,7 @@ import {
   type HypixelClient,
 } from "./integrations/hypixelGuildProvider.js";
 import { runDailyLeaderboard } from "./jobs/dailyLeaderboard.js";
+import { runDailyUserCleanup } from "./jobs/dailyUserCleanup.js";
 import {
   createPrismaClient,
   PrismaDailyLeaderboardRepository,
@@ -65,10 +66,15 @@ client.once(Events.ClientReady, (readyClient) => {
   cron.schedule(
     env.dailyLeaderboardCron,
     () => {
-      void runDailyLeaderboard({
-        ...dailyLeaderboardDependencies,
-      }).catch((error: unknown) => {
-        console.error("Daily leaderboard failed:", error);
+      void (async () => {
+        await runDailyLeaderboard({
+          ...dailyLeaderboardDependencies,
+        });
+
+        const deletedUsers = await runDailyUserCleanup({ repository });
+        console.log(`Daily user cleanup deleted ${deletedUsers} users.`);
+      })().catch((error: unknown) => {
+        console.error("Daily leaderboard task failed:", error);
       });
     },
     {

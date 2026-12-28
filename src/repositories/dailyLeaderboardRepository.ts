@@ -24,11 +24,10 @@ export interface DailyLeaderboardRepository {
   removeDoubleCreditDay(date: Date): Promise<void>;
   listDoubleCreditDays(): Promise<Date[]>;
   getMinecraftNames(uuids: readonly string[]): Promise<Map<string, string>>;
+  deleteInactiveUsers(): Promise<number>;
 }
 
-export class PrismaDailyLeaderboardRepository
-  implements DailyLeaderboardRepository
-{
+export class PrismaDailyLeaderboardRepository implements DailyLeaderboardRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async recordDailyLeaderboard(
@@ -170,6 +169,20 @@ export class PrismaDailyLeaderboardRepository
     return new Map(
       users.map((user) => [user.minecraftUuid, user.minecraftName]),
     );
+  }
+
+  async deleteInactiveUsers(): Promise<number> {
+    // Delete users who have no guild credits and no daily guild xp records
+    const result = await this.prisma.user.deleteMany({
+      where: {
+        credits: 0n,
+        dailyXp: {
+          none: {},
+        },
+      },
+    });
+
+    return result.count;
   }
 }
 
