@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { REST, Routes } from "discord.js";
 
-const token = process.env.DISCORD_TOKEN!;
+const token = process.env.BOT_TOKEN!;
 const clientId = process.env.DISCORD_CLIENT_ID!;
 const guildId = process.env.DISCORD_GUILD_ID!;
 
