@@ -59,19 +59,32 @@ export class HypixelGuildProvider implements GuildProvider {
     const members: GuildMember[] = [];
 
     for (const member of guild.members) {
-      let name = storedNames.get(member.uuid);
-      if (!name) {
-        let playerRequest = this.playerCache.get(member.uuid);
-        if (!playerRequest) {
-          playerRequest = this.client.getPlayer(member.uuid);
-          this.playerCache.set(member.uuid, playerRequest);
-          playerRequest.catch(() => {
-            this.playerCache.delete(member.uuid);
-          });
-        }
+      const playerCacheKey = `${dateKey}:${member.uuid}`;
+      let playerRequest = this.playerCache.get(playerCacheKey);
+      if (!playerRequest) {
+        playerRequest = this.client.getPlayer(member.uuid);
+        this.playerCache.set(playerCacheKey, playerRequest);
+        playerRequest.catch(() => {
+          this.playerCache.delete(playerCacheKey);
+        });
+      }
 
+      let name = storedNames.get(member.uuid);
+      try {
         const player = await playerRequest;
         name = player.nickname;
+      } catch (error: unknown) {
+        if (!name) {
+          throw new Error(
+            `Could not resolve Minecraft username for UUID ${member.uuid}.`,
+            { cause: error },
+          );
+        }
+
+        console.warn(
+          `Could not refresh Minecraft username for UUID ${member.uuid}; using the stored name.`,
+          error,
+        );
       }
 
       const history = member.expHistory.find(
