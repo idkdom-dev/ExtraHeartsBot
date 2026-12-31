@@ -18,6 +18,26 @@ export interface DailyLeaderboardAward {
   amount: number;
 }
 
+export interface CreditsLeaderboardEntry {
+  minecraftName: string;
+  guildRank: string;
+  credits: bigint;
+}
+
+export interface CreditsLeaderboardPage {
+  entries: CreditsLeaderboardEntry[];
+  total: number;
+}
+
+export interface CreditsLeaderboardRepository {
+  getCreditsLeaderboardPage(
+    skip: number,
+    take: number,
+  ): Promise<CreditsLeaderboardPage>;
+  getCreditsLeaderboardPosition(username: string): Promise<number | null>;
+  searchMinecraftNames(query: string): Promise<string[]>;
+}
+
 export interface DailyLeaderboardRepository {
   recordDailyLeaderboard(
     date: Date,
@@ -33,7 +53,10 @@ export interface DailyLeaderboardRepository {
 }
 
 export class PrismaDailyLeaderboardRepository
-  implements DailyLeaderboardRepository, CreditsRepository
+  implements
+    DailyLeaderboardRepository,
+    CreditsRepository,
+    CreditsLeaderboardRepository
 {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -318,6 +341,57 @@ export class PrismaDailyLeaderboardRepository
     }
 
     return Number(user.credits);
+  }
+
+  async getCreditsLeaderboardPage(
+    skip: number,
+    take: number,
+  ): Promise<CreditsLeaderboardPage> {
+    const [users, total] = await this.prisma.$transaction([
+      this.prisma.user.findMany({
+        orderBy: [{ credits: "desc" }, { id: "asc" }],
+        skip,
+        take,
+        select: {
+          minecraftName: true,
+          guildRank: true,
+          credits: true,
+        },
+      }),
+      this.prisma.user.count(),
+    ]);
+
+    return { entries: users, total };
+  }
+
+  async getCreditsLeaderboardPosition(
+    username: string,
+  ): Promise<number | null> {
+    const user = await this.prisma.user.findFirst({
+      where: {
+        minecraftName: {
+          equals: username,
+          mode: "insensitive",
+        },
+      },
+      orderBy: { id: "asc" },
+      select: { id: true, credits: true },
+    });
+
+    if (!user) {
+      return null;
+    }
+
+    const usersAhead = await this.prisma.user.count({
+      where: {
+        OR: [
+          { credits: { gt: user.credits } },
+          { credits: user.credits, id: { lt: user.id } },
+        ],
+      },
+    });
+
+    return usersAhead + 1;
   }
 }
 

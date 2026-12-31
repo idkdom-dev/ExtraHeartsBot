@@ -2,6 +2,7 @@ import { Client, Events, GatewayIntentBits } from "discord.js";
 import cron from "node-cron";
 import { creditsCommand } from "./commands/credits.js";
 import { doubleCreditCommand } from "./commands/doubleCredit.js";
+import { lbCommand } from "./commands/lb.js";
 // import { leaderboardTestCommand } from "./commands/leaderboardTest.js";
 import { env } from "./config/env.js";
 import {
@@ -57,6 +58,7 @@ client.once(Events.ClientReady, (readyClient) => {
     await guild.commands.set([
       doubleCreditCommand.data.toJSON(),
       creditsCommand.data.toJSON(),
+      lbCommand.data.toJSON(),
       // leaderboardTestCommand.data.toJSON(),
     ]);
   })().catch((error: unknown) => {
@@ -103,6 +105,15 @@ client.on(Events.InteractionCreate, (interaction) => {
         console.error("Credits command failed:", error);
       },
     );
+    return;
+  }
+
+  if (interaction.commandName === lbCommand.data.name) {
+    void lbCommand.execute(interaction, repository).catch(
+      (error: unknown) => {
+        console.error("Credits leaderboard command failed:", error);
+      },
+    );
   }
 
   // Commented out as it's a test command, doesn't need to be used in deployment
@@ -124,6 +135,15 @@ client.on(Events.InteractionCreate, (interaction) => {
     void creditsCommand.autocomplete(interaction, economyService).catch(
       (error: unknown) => {
         console.error("Credits autocomplete failed:", error);
+      },
+    );
+    return;
+  }
+
+  if (interaction.commandName === lbCommand.data.name) {
+    void lbCommand.autocomplete(interaction, repository).catch(
+      (error: unknown) => {
+        console.error("Credits leaderboard autocomplete failed:", error);
       },
     );
   }
