@@ -12,7 +12,7 @@ import {
 import type {
   CreditsLeaderboardEntry,
   CreditsLeaderboardRepository,
-} from "../repositories/dailyLeaderboardRepository.js";
+} from "../repositories/profileRepository.js";
 
 const PAGE_SIZE = 10;
 const COLLECTOR_TIMEOUT_MS = 60_000;
@@ -61,11 +61,17 @@ function createEmbed(
   }
 
   return embed.addFields(
-    entries.map((entry, index) => ({
-      name: `#${startIndex + index + 1} ${formatGuildRank(entry.guildRank)} ${entry.minecraftName}`,
-      value: `${entry.credits.toLocaleString()} Guild Credits`,
-      inline: true,
-    })),
+    entries.flatMap((entry, index) => {
+      const field = {
+        name: `#${startIndex + index + 1} ${formatGuildRank(entry.guildRank)} ${entry.minecraftName}`,
+        value: `${entry.credits.toLocaleString()} Guild Credits`,
+        inline: true,
+      };
+
+      return index % 2 === 1
+        ? [field, { name: "\u200B", value: "\u200B", inline: true }]
+        : [field];
+    }),
   );
 }
 
@@ -199,9 +205,11 @@ export const lbCommand = {
       });
 
       collector.on("end", () => {
-        void interaction.editReply({ components: [] }).catch((error: unknown) => {
-          console.error("Failed to disable leaderboard buttons:", error);
-        });
+        void interaction
+          .editReply({ components: [] })
+          .catch((error: unknown) => {
+            console.error("Failed to disable leaderboard buttons:", error);
+          });
       });
     } catch (error: unknown) {
       console.error("Failed to display credits leaderboard:", error);

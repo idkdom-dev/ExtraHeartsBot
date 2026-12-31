@@ -1,5 +1,5 @@
 import { EmbedBuilder, type Client } from "discord.js";
-import type { DailyLeaderboardRepository } from "../repositories/dailyLeaderboardRepository.js";
+import type { DailyLeaderboardRepository } from "../repositories/profileRepository.js";
 import type { GuildService } from "../services/guildService.js";
 import type { RewardService } from "../services/rewardService.js";
 

@@ -4,7 +4,7 @@ import {
   type ChatInputCommandInteraction,
 } from "discord.js";
 import { canUseAdminCommand } from "./adminAccess.js";
-import type { DailyLeaderboardRepository } from "../repositories/dailyLeaderboardRepository.js";
+import type { DailyLeaderboardRepository } from "../repositories/profileRepository.js";
 
 function parseDate(value: string): Date {
   const date = new Date(`${value}T00:00:00Z`);

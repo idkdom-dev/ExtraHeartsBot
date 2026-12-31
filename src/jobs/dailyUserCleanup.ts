@@ -1,4 +1,4 @@
-import type { DailyLeaderboardRepository } from "../repositories/dailyLeaderboardRepository.js";
+import type { DailyLeaderboardRepository } from "../repositories/profileRepository.js";
 
 export interface DailyUserCleanupDependencies {
   repository: DailyLeaderboardRepository;

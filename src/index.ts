@@ -3,6 +3,7 @@ import cron from "node-cron";
 import { creditsCommand } from "./commands/credits.js";
 import { doubleCreditCommand } from "./commands/doubleCredit.js";
 import { lbCommand } from "./commands/lb.js";
+import { memberCommand } from "./commands/member.js";
 // import { leaderboardTestCommand } from "./commands/leaderboardTest.js";
 import { env } from "./config/env.js";
 import {
@@ -14,7 +15,7 @@ import { runDailyUserCleanup } from "./jobs/dailyUserCleanup.js";
 import {
   createPrismaClient,
   PrismaDailyLeaderboardRepository,
-} from "./repositories/dailyLeaderboardRepository.js";
+} from "./repositories/profileRepository.js";
 import { GuildService } from "./services/guildService.js";
 import { EconomyService } from "./services/economyService.js";
 import { RewardService } from "./services/rewardService.js";
@@ -59,6 +60,7 @@ client.once(Events.ClientReady, (readyClient) => {
       doubleCreditCommand.data.toJSON(),
       creditsCommand.data.toJSON(),
       lbCommand.data.toJSON(),
+      memberCommand.data.toJSON(),
       // leaderboardTestCommand.data.toJSON(),
     ]);
   })().catch((error: unknown) => {
@@ -100,20 +102,27 @@ client.on(Events.InteractionCreate, (interaction) => {
   }
 
   if (interaction.commandName === creditsCommand.data.name) {
-    void creditsCommand.execute(interaction, economyService).catch(
-      (error: unknown) => {
+    void creditsCommand
+      .execute(interaction, economyService)
+      .catch((error: unknown) => {
         console.error("Credits command failed:", error);
-      },
-    );
+      });
     return;
   }
 
   if (interaction.commandName === lbCommand.data.name) {
-    void lbCommand.execute(interaction, repository).catch(
-      (error: unknown) => {
-        console.error("Credits leaderboard command failed:", error);
-      },
-    );
+    void lbCommand.execute(interaction, repository).catch((error: unknown) => {
+      console.error("Credits leaderboard command failed:", error);
+    });
+    return;
+  }
+
+  if (interaction.commandName === memberCommand.data.name) {
+    void memberCommand
+      .execute(interaction, repository)
+      .catch((error: unknown) => {
+        console.error("Member command failed:", error);
+      });
   }
 
   // Commented out as it's a test command, doesn't need to be used in deployment
@@ -132,20 +141,29 @@ client.on(Events.InteractionCreate, (interaction) => {
   }
 
   if (interaction.commandName === creditsCommand.data.name) {
-    void creditsCommand.autocomplete(interaction, economyService).catch(
-      (error: unknown) => {
+    void creditsCommand
+      .autocomplete(interaction, economyService)
+      .catch((error: unknown) => {
         console.error("Credits autocomplete failed:", error);
-      },
-    );
+      });
     return;
   }
 
   if (interaction.commandName === lbCommand.data.name) {
-    void lbCommand.autocomplete(interaction, repository).catch(
-      (error: unknown) => {
+    void lbCommand
+      .autocomplete(interaction, repository)
+      .catch((error: unknown) => {
         console.error("Credits leaderboard autocomplete failed:", error);
-      },
-    );
+      });
+    return;
+  }
+
+  if (interaction.commandName === memberCommand.data.name) {
+    void memberCommand
+      .autocomplete(interaction, repository)
+      .catch((error: unknown) => {
+        console.error("Member autocomplete failed:", error);
+      });
   }
 });
 

@@ -38,6 +38,21 @@ export interface CreditsLeaderboardRepository {
   searchMinecraftNames(query: string): Promise<string[]>;
 }
 
+export interface MemberProfile {
+  minecraftUuid: string;
+  minecraftName: string;
+  guildRank: string;
+  credits: bigint;
+  totalDailyXp: bigint;
+  leaderboardDays: number;
+  createdAt: Date;
+}
+
+export interface MemberProfileRepository {
+  getMemberProfile(username: string): Promise<MemberProfile | null>;
+  searchMinecraftNames(query: string): Promise<string[]>;
+}
+
 export interface DailyLeaderboardRepository {
   recordDailyLeaderboard(
     date: Date,
@@ -56,7 +71,8 @@ export class PrismaDailyLeaderboardRepository
   implements
     DailyLeaderboardRepository,
     CreditsRepository,
-    CreditsLeaderboardRepository
+    CreditsLeaderboardRepository,
+    MemberProfileRepository
 {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -392,6 +408,48 @@ export class PrismaDailyLeaderboardRepository
     });
 
     return usersAhead + 1;
+  }
+
+  async getMemberProfile(username: string): Promise<MemberProfile | null> {
+    return this.prisma.$transaction(async (transaction) => {
+      const user = await transaction.user.findFirst({
+        where: {
+          minecraftName: {
+            equals: username,
+            mode: "insensitive",
+          },
+        },
+        orderBy: { updatedAt: "desc" },
+        select: {
+          id: true,
+          minecraftUuid: true,
+          minecraftName: true,
+          guildRank: true,
+          credits: true,
+          createdAt: true,
+        },
+      });
+
+      if (!user) {
+        return null;
+      }
+
+      const dailyXp = await transaction.dailyGuildXp.aggregate({
+        where: { userId: user.id },
+        _sum: { xp: true },
+        _count: { _all: true },
+      });
+
+      return {
+        minecraftUuid: user.minecraftUuid,
+        minecraftName: user.minecraftName,
+        guildRank: user.guildRank,
+        credits: user.credits,
+        totalDailyXp: dailyXp._sum.xp ?? 0n,
+        leaderboardDays: dailyXp._count._all,
+        createdAt: user.createdAt,
+      };
+    });
   }
 }
 
