@@ -94,7 +94,6 @@ export const creditsCommand = {
 
       await interaction.reply({
         content: response,
-        flags: MessageFlags.Ephemeral,
       });
     } catch (error: unknown) {
       const message =

@@ -74,7 +74,6 @@ export const doubleCreditCommand = {
 
         await interaction.reply({
           content: response,
-          flags: MessageFlags.Ephemeral,
         });
         return;
       }
@@ -86,7 +85,6 @@ export const doubleCreditCommand = {
         await repository.addDoubleCreditDay(date, interaction.user.id);
         await interaction.reply({
           content: `Added ${dateKey} as a double-credit day.`,
-          flags: MessageFlags.Ephemeral,
         });
         return;
       }
@@ -94,7 +92,6 @@ export const doubleCreditCommand = {
       await repository.removeDoubleCreditDay(date);
       await interaction.reply({
         content: `Removed ${dateKey} from double-credit days.`,
-        flags: MessageFlags.Ephemeral,
       });
     } catch (error: unknown) {
       const message =
